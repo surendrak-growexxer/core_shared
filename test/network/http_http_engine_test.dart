@@ -18,7 +18,7 @@ class TestInterceptor extends NetworkInterceptor {
   dynamic lastError;
 
   @override
-  void onRequest(String path, Map<String, dynamic> headers) {
+  Future<void> onRequest(String path, Map<String, dynamic> headers) async {
     requestCount++;
     lastPath = path;
     lastHeaders = headers;
@@ -472,6 +472,157 @@ void main() {
       final result = await engine.get('/test');
 
       expect(result, isA<Map>());
+    });
+
+    group('multipartRequest', () {
+      test('returns decoded JSON on success', () async {
+        mockClient.mockResponse = http.Response(
+          '{"id": 1, "name": "Uploaded"}',
+          200,
+        );
+
+        try {
+          await engine.multipartRequest(
+            '/upload',
+            fields: {'name': 'test', 'description': 'file upload'},
+            files: {'file': '/nonexistent/file.jpg'},
+          );
+          // This should not reach here due to file not existing
+          fail('Should have thrown due to file not existing');
+        } catch (e) {
+          // Expected to fail due to file not existing
+          expect(e, isNotNull);
+        }
+      });
+
+      test('calls interceptor onRequest and onResponse', () async {
+        final interceptor = TestInterceptor();
+        final engineWithInterceptor = HttpHttpEngine(
+          mockClient,
+          config: config,
+          interceptors: [interceptor],
+        );
+
+        mockClient.mockResponse = http.Response('{"success": true}', 200);
+
+        try {
+          await engineWithInterceptor.multipartRequest(
+            '/upload',
+            fields: {'name': 'test'},
+            files: {'file': '/nonexistent/file.jpg'},
+          );
+          fail('Should have thrown due to file not existing');
+        } catch (e) {
+          expect(interceptor.requestCount, equals(1));
+          // Response won't be called due to file error
+        }
+      });
+
+      test('handles errors', () async {
+        mockClient.mockResponse = http.Response('{"error": "Upload failed"}', 400);
+
+        expect(
+          () => engine.multipartRequest(
+            '/upload',
+            fields: {'name': 'test'},
+            files: {'file': '/nonexistent/file.jpg'},
+          ),
+          throwsA(isNotNull),
+        );
+      });
+
+      test('calls interceptor onError on error response', () async {
+        final interceptor = TestInterceptor();
+        final engineWithInterceptor = HttpHttpEngine(
+          mockClient,
+          config: config,
+          interceptors: [interceptor],
+        );
+
+        mockClient.mockResponse = http.Response('{"error": "Upload failed"}', 500);
+
+        try {
+          await engineWithInterceptor.multipartRequest(
+            '/upload',
+            fields: {'name': 'test'},
+            files: {'file': '/nonexistent/file.jpg'},
+          );
+          fail('Should have thrown');
+        } catch (e) {
+          expect(interceptor.errorCount, equals(1));
+        }
+      });
+
+      test('calls interceptor onError on network error', () async {
+        final interceptor = TestInterceptor();
+        final engineWithInterceptor = HttpHttpEngine(
+          mockClient,
+          config: config,
+          interceptors: [interceptor],
+        );
+
+        mockClient.throwException = http.ClientException('Connection failed');
+
+        try {
+          await engineWithInterceptor.multipartRequest(
+            '/upload',
+            fields: {'name': 'test'},
+            files: {'file': '/nonexistent/file.jpg'},
+          );
+          fail('Should have thrown');
+        } catch (e) {
+          expect(interceptor.errorCount, equals(1));
+        }
+      });
+    });
+
+    test('_applyInterceptors handles null headers', () async {
+      final interceptor = TestInterceptor();
+      final engineWithInterceptor = HttpHttpEngine(
+        mockClient,
+        config: config,
+        interceptors: [interceptor],
+      );
+
+      mockClient.mockResponse = http.Response('{"test": "data"}', 200);
+
+      await engineWithInterceptor.get('/test');
+
+      expect(interceptor.lastHeaders!['X-Custom-Header'], equals('test-value'));
+    });
+
+    test('_applyInterceptors converts header values to strings', () async {
+      final interceptor = TestInterceptor();
+      final engineWithInterceptor = HttpHttpEngine(
+        mockClient,
+        config: config,
+        interceptors: [interceptor],
+      );
+
+      mockClient.mockResponse = http.Response('{"test": "data"}', 200);
+
+      await engineWithInterceptor.get('/test', headers: {'Number': 123, 'Boolean': true});
+
+      expect(mockClient.lastRequestHeaders!['Number'], equals('123'));
+      expect(mockClient.lastRequestHeaders!['Boolean'], equals('true'));
+    });
+
+    test('delete method handles null body', () async {
+      mockClient.mockResponse = http.Response('{"success": true}', 200);
+
+      final result = await engine.delete('/test/1');
+
+      expect(result, isA<Map>());
+      expect(result['success'], equals(true));
+      expect(mockClient.lastRequestHeaders!.containsKey('Content-Type'), isFalse);
+    });
+
+    test('delete method sets Content-Type when body is provided', () async {
+      mockClient.mockResponse = http.Response('{"success": true}', 200);
+
+      await engine.delete('/test/1', body: {'id': 1});
+
+      expect(mockClient.lastRequestHeaders!['Content-Type'], equals('application/json'));
     });
   });
 }

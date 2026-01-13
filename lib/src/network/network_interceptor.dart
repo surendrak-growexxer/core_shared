@@ -1,5 +1,5 @@
 abstract class NetworkInterceptor {
-  void onRequest(String path, Map<String, dynamic> headers) {}
+  Future<void> onRequest(String path, Map<String, dynamic> headers) async {}
 
   void onResponse(dynamic response) {}
 

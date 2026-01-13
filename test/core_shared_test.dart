@@ -30,7 +30,7 @@ void main() {
       const failure1 = NetworkFailure(message: 'Error');
       const failure2 = NetworkFailure(message: 'Error');
       expect(failure1, equals(failure2));
-    });
+  });
 
     test('NumExtensions smoke test', () {
       expect(1000.milliseconds, equals(const Duration(milliseconds: 1000)));

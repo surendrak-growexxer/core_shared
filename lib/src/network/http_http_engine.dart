@@ -1,9 +1,7 @@
 import 'dart:convert';
+import 'dart:io';
+import 'package:core_shared/core_shared.dart';
 import 'package:http/http.dart' as http;
-import 'package:core_shared/src/error/exceptions.dart';
-import 'network_engine.dart';
-import 'network_config.dart';
-import 'network_interceptor.dart';
 
 class HttpHttpEngine implements NetworkEngine {
   final http.Client _client;
@@ -16,17 +14,30 @@ class HttpHttpEngine implements NetworkEngine {
     this.interceptors = const [],
   }) : _config = config;
 
-  Map<String, String> _applyInterceptors(
+  Future<Map<String, String>> _applyInterceptors(
     String path,
     Map<String, dynamic>? headers,
-  ) {
+  ) async {
     final mergedHeaders = <String, String>{};
+
+    // Add original headers first
     headers?.forEach((key, value) {
-      mergedHeaders[key] = value.toString();
+      if (value != null) {
+        mergedHeaders[key] = value.toString();
+      }
     });
-    for (final i in interceptors) {
-      i.onRequest(path, mergedHeaders);
+
+    // Apply interceptors
+    for (final interceptor in interceptors) {
+      try {
+        await interceptor.onRequest(path, mergedHeaders);
+      } catch (e) {
+        AppLogger.e('Error in interceptor: $e');
+        // Continue with other interceptors even if one fails
+      }
     }
+
+    AppLogger.i('Merged headers: $mergedHeaders');
     return mergedHeaders;
   }
 
@@ -98,9 +109,12 @@ class HttpHttpEngine implements NetworkEngine {
         '${_config.baseUrl}$path',
       ).replace(queryParameters: query);
 
+      final requestHeaders = await _applyInterceptors(uri.toString(), headers);
+      AppLogger.i('consopleeeeeee $requestHeaders');
       final response = await _client
-          .get(uri, headers: _applyInterceptors(uri.toString(), headers))
+          .get(uri, headers: requestHeaders)
           .timeout(_config.timeout);
+      AppLogger.i('responseee ${response.body}');
 
       _checkResponseStatus(response);
 
@@ -122,7 +136,7 @@ class HttpHttpEngine implements NetworkEngine {
   }) async {
     try {
       final uri = Uri.parse('${_config.baseUrl}$path');
-      final requestHeaders = _applyInterceptors(uri.toString(), headers);
+      final requestHeaders = await _applyInterceptors(uri.toString(), headers);
       requestHeaders['Content-Type'] = 'application/json';
 
       final response = await _client
@@ -149,7 +163,7 @@ class HttpHttpEngine implements NetworkEngine {
   }) async {
     try {
       final uri = Uri.parse('${_config.baseUrl}$path');
-      final requestHeaders = _applyInterceptors(uri.toString(), headers);
+      final requestHeaders = await _applyInterceptors(uri.toString(), headers);
       requestHeaders['Content-Type'] = 'application/json';
 
       final response = await _client
@@ -177,11 +191,16 @@ class HttpHttpEngine implements NetworkEngine {
     try {
       final uri = Uri.parse('${_config.baseUrl}$path');
 
+      final requestHeaders = await _applyInterceptors(uri.toString(), headers);
+      if (body != null) {
+        requestHeaders['Content-Type'] = 'application/json';
+      }
+
       final response = await _client
           .delete(
             uri,
-            body: jsonEncode(body),
-            headers: _applyInterceptors(uri.toString(), headers),
+            body: body != null ? jsonEncode(body) : null,
+            headers: requestHeaders,
           )
           .timeout(_config.timeout);
 
@@ -193,6 +212,68 @@ class HttpHttpEngine implements NetworkEngine {
       if (e is! AppException) {
         _onError(e);
       }
+      rethrow;
+    }
+  }
+
+  @override
+  Future<dynamic> multipartRequest(
+    String path, {
+    required Map<String, String> fields,
+    required Map<String, String> files,
+    Map<String, dynamic>? headers,
+  }) async {
+    try {
+      // Create a multipart request
+      var uri = Uri.parse(path);
+      var request = http.MultipartRequest('POST', uri);
+
+      // Add headers, converting values to String
+      if (headers != null) {
+        request.headers.addAll(
+          headers.map((key, value) => MapEntry(key, value.toString())),
+        );
+      }
+
+      // Add fields to the request
+      fields.forEach((key, value) {
+        request.fields[key] = value;
+      });
+
+      // Add files to the request
+      for (final entry in files.entries) {
+        var file = File(entry.value);
+        var fileStream = http.ByteStream(file.openRead());
+        var length = await file.length();
+        var multipartFile = http.MultipartFile(
+          entry.key,
+          fileStream,
+          length,
+          filename: file.uri.pathSegments.last,
+          contentType: http.MediaType(
+            'application',
+            'octet-stream',
+          ), // You can adjust the MIME type as needed
+        );
+        request.files.add(multipartFile);
+      }
+
+      // Add custom headers if any
+      if (headers != null) {
+        request.headers.addAll(
+          headers.map((key, value) => MapEntry(key, value.toString())),
+        );
+      }
+
+      // Send the request
+      var response = await request.send();
+
+      // Get the response data
+      var responseBody = await http.Response.fromStream(response);
+      return responseBody;
+    } catch (e) {
+      // Handle errors (logging, rethrow, etc.)
+      _onError(e);
       rethrow;
     }
   }

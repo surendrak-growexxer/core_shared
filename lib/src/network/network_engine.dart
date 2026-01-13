@@ -22,4 +22,11 @@ abstract class NetworkEngine {
     dynamic body,
     Map<String, dynamic>? headers,
   });
+
+  Future<dynamic> multipartRequest(
+    String path, {
+    required Map<String, String> fields,
+    required Map<String, String> files,
+    Map<String, dynamic>? headers,
+  });
 }

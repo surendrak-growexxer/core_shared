@@ -42,7 +42,7 @@ class DioHttpEngine implements NetworkEngine {
   }
 
   @override
-  Future<Response> get(
+  Future<dynamic> get(
     String path, {
     Map<String, dynamic>? query,
     Map<String, dynamic>? headers,
@@ -62,7 +62,7 @@ class DioHttpEngine implements NetworkEngine {
   }
 
   @override
-  Future<Response> post(
+  Future<dynamic> post(
     String path, {
     body,
     Map<String, dynamic>? headers,
@@ -82,7 +82,7 @@ class DioHttpEngine implements NetworkEngine {
   }
 
   @override
-  Future<Response> put(
+  Future<dynamic> put(
     String path, {
     body,
     Map<String, dynamic>? headers,
@@ -102,7 +102,7 @@ class DioHttpEngine implements NetworkEngine {
   }
 
   @override
-  Future<Response> delete(
+  Future<dynamic> delete(
     String path, {
     body,
     Map<String, dynamic>? headers,
@@ -113,6 +113,42 @@ class DioHttpEngine implements NetworkEngine {
         data: body,
         options: Options(headers: _applyInterceptors(path, headers)),
       );
+      _onResponse(response);
+      return response;
+    } catch (e) {
+      _onError(e);
+      rethrow;
+    }
+  }
+
+  @override
+  Future<dynamic> multipartRequest(
+    String path, {
+    required Map<String, String> fields,
+    required Map<String, String> files,
+    Map<String, dynamic>? headers,
+  }) async {
+    try {
+      final formData = FormData();
+
+      // Add fields
+      fields.forEach((key, value) {
+        formData.fields.add(MapEntry(key, value));
+      });
+
+      // Add files
+      for (final entry in files.entries) {
+        formData.files.add(
+          MapEntry(entry.key, await MultipartFile.fromFile(entry.value)),
+        );
+      }
+
+      final response = await _dio.post(
+        path,
+        data: formData,
+        options: Options(headers: _applyInterceptors(path, headers)),
+      );
+
       _onResponse(response);
       return response;
     } catch (e) {

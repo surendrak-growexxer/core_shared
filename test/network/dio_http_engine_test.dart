@@ -14,7 +14,7 @@ class TestInterceptor extends NetworkInterceptor {
   dynamic lastError;
 
   @override
-  void onRequest(String path, Map<String, dynamic> headers) {
+  Future<void> onRequest(String path, Map<String, dynamic> headers) async {
     requestCount++;
     lastPath = path;
     lastHeaders = headers;
@@ -38,6 +38,7 @@ void main() {
   group('DioHttpEngine', () {
     late Dio dio;
     late NetworkConfig config;
+    // ignore: unused_local_variable
     late DioHttpEngine engine;
 
     setUp(() {

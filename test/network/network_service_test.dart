@@ -39,6 +39,16 @@ class MockNetworkEngine implements NetworkEngine {
   }) async {
     return {'data': 'test'};
   }
+
+  @override
+  Future<dynamic> multipartRequest(
+    String path, {
+    required Map<String, String> fields,
+    required Map<String, String> files,
+    Map<String, dynamic>? headers,
+  }) async {
+    return {'data': 'test'};
+  }
 }
 
 void main() {

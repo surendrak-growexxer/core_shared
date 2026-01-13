@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'package:flutter/services.dart';
 
 enum Environment { dev, stage, prod }
@@ -86,7 +85,6 @@ class EnvironmentLoader {
       // Fail safely - log error but don't crash
       _config = {};
       _isLoaded = false;
-      print('Warning: Failed to load environment config: $e');
     }
   }
 

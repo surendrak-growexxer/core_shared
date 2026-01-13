@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:core_shared/src/network/network_client.dart';
 import 'package:core_shared/src/network/network_engine.dart';
-import 'package:core_shared/src/network/model/api_response.dart';
 import 'package:core_shared/src/error/exceptions.dart';
 
 class MockNetworkEngine implements NetworkEngine {
@@ -62,6 +61,19 @@ class MockNetworkEngine implements NetworkEngine {
     lastHeaders = headers;
     if (throwException != null) throw throwException!;
     return returnValue ?? {'id': 1, 'name': 'Test'};
+  }
+
+  @override
+  Future<dynamic> multipartRequest(
+    String path, {
+    required Map<String, String> fields,
+    required Map<String, String> files,
+    Map<String, dynamic>? headers,
+  }) async {
+    lastPath = path;
+    lastHeaders = headers;
+    if (throwException != null) throw throwException!;
+    return returnValue ?? {'success': true};
   }
 }
 
@@ -342,6 +354,51 @@ void main() {
         );
 
         expect(response.isSuccess, isTrue);
+      });
+    });
+
+    group('multipart', () {
+      test('returns success response with parsed data', () async {
+        mockEngine.returnValue = {'id': 1, 'name': 'Uploaded'};
+
+        final response = await client.multipart(
+          '/upload',
+          fields: {'name': 'test'},
+          files: {'file': '/path/to/file.jpg'},
+          parser: (json) => TestModel.fromJson(json as Map<String, dynamic>),
+        );
+
+        expect(response.isSuccess, isTrue);
+        expect(response.data?.name, equals('Uploaded'));
+      });
+
+      test('handles errors and returns failure response', () async {
+        mockEngine.throwException = NetworkException('Upload failed');
+
+        final response = await client.multipart(
+          '/upload',
+          fields: {'name': 'test'},
+          files: {'file': '/path/to/file.jpg'},
+          parser: (json) => TestModel.fromJson(json as Map<String, dynamic>),
+        );
+
+        expect(response.isFailure, isTrue);
+        expect(response.error, isA<AppException>());
+      });
+
+      test('handles Dio Response object', () async {
+        final mockDioResponse = MockDioResponse({'id': 1, 'name': 'Uploaded'});
+        mockEngine.returnValue = mockDioResponse;
+
+        final response = await client.multipart(
+          '/upload',
+          fields: {'name': 'test'},
+          files: {'file': '/path/to/file.jpg'},
+          parser: (json) => TestModel.fromJson(json as Map<String, dynamic>),
+        );
+
+        expect(response.isSuccess, isTrue);
+        expect(response.data?.name, equals('Uploaded'));
       });
     });
   });

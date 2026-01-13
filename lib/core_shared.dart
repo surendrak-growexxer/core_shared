@@ -37,12 +37,6 @@ export 'src/network/dio_http_engine.dart';
 export 'src/network/http_http_engine.dart';
 export 'src/network/model/api_response.dart';
 
-export 'src/network/network_service.dart';
-export 'src/network/network_client.dart';
-export 'src/network/network_engine.dart';
-export 'src/network/network_config.dart';
-export 'src/network/network_interceptor.dart';
-export 'src/network/http_http_engine.dart';
-export 'src/network/dio_http_engine.dart';
-export 'src/network/network_error_mapper.dart';
-export 'src/network/model/api_response.dart';
+export 'src/file_handler/file_handler.dart';
+export 'src/file_handler/file_service.dart';
+export 'src/file_handler/platforms/file_handler_mobile.dart';

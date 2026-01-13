@@ -78,4 +78,27 @@ class NetworkClient {
       return ApiResponse.failure(NetworkErrorMapper.map(e));
     }
   }
+
+  Future<ApiResponse<T>> multipart<T>(
+    String path, {
+    required Map<String, String> fields,
+    required Map<String, String> files,
+    Map<String, dynamic>? headers,
+    required T Function(dynamic json) parser,
+  }) async {
+    try {
+      final response = await engine.multipartRequest(
+        path,
+        fields: fields,
+        files: files,
+        headers: headers,
+      );
+      final jsonData = response is Map || response is List
+          ? response
+          : (response as dynamic).data ?? response;
+      return ApiResponse.success(parser(jsonData));
+    } catch (e) {
+      return ApiResponse.failure(NetworkErrorMapper.map(e));
+    }
+  }
 }
