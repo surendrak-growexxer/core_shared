@@ -23,3 +23,23 @@ class CacheException extends AppException {
   CacheException(String message, {String? code, dynamic originalError})
       : super(message, code: code, originalError: originalError);
 }
+
+class NoInternetException extends NetworkException {
+  NoInternetException(String message, {String? code, dynamic originalError})
+      : super(message, code: code, originalError: originalError);
+}
+
+class TimeoutException extends NetworkException {
+  TimeoutException(String message, {String? code, dynamic originalError})
+      : super(message, code: code, originalError: originalError);
+}
+
+class UnauthorizedException extends NetworkException {
+  UnauthorizedException(String message, {String? code, dynamic originalError})
+      : super(message, code: code, originalError: originalError);
+}
+
+class FetchDataException extends NetworkException {
+  FetchDataException(String message, {String? code, dynamic originalError})
+      : super(message, code: code, originalError: originalError);
+}
